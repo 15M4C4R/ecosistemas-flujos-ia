@@ -304,6 +304,7 @@ services:
       SENTRY_PROFILES_SAMPLE_RATE: ${API_SENTRY_PROFILES_SAMPLE_RATE:-1.0}
       PLUGIN_MAX_PACKAGE_SIZE: ${PLUGIN_MAX_PACKAGE_SIZE:-52428800}
       INNER_API_KEY_FOR_PLUGIN: ${PLUGIN_DIFY_INNER_API_KEY:-QaHbTe77CtuXmsfyhR7+vRjI/+XbV1AaFy691iy+kGDv2Jvy0/eAh8Y1}
+      INDEXING_MAX_WORKERS_NUMBER: ${INDEXING_MAX_WORKERS_NUMBER:-1}
     depends_on:
       init_permissions:
         condition: service_completed_successfully
@@ -1185,6 +1186,52 @@ services:
     volumes:
       - ./volumes/unstructured:/app/data
 
+  n8n:
+    image: docker.n8n.io/n8nio/n8n:latest
+    container_name: n8n
+    restart: always
+    ports:
+      - "5678:5678"
+    environment:
+      - GENERIC_TIMEZONE=${N8N_TIMEZONE}
+      - TZ=${N8N_TIMEZONE}
+      - N8N_ENFORCE_SETTINGS_FILE_PERMISSIONS=true
+      - N8N_RUNNERS_ENABLED=true
+      - WEBHOOK_URL=${N8N_WEBHOOK_URL}
+      - NODES_EXCLUDE=[]
+      - N8N_RESTRICT_FILE_ACCESS_TO=/home/node/.n8n-files;/data/obsidian
+      - N8N_PROXY_HOPS=1
+      - N8N_SKIP_RESPONSE_COMPRESSION=true
+    volumes:
+      - n8n_data:/home/node/.n8n
+      - "/home/ismael/Escritorio/Apeiroo/Base de Conocimiento:/data/obsidian"
+    networks:
+      - default
+  
+  ngrok:
+    image: ngrok/ngrok:latest
+    container_name: ngrok
+    restart: always
+    environment:
+      - NGROK_AUTHTOKEN=${NGROK_AUTHTOKEN}
+    entrypoint: ""
+    command: sh -c "sleep 10 && ngrok http --url=${NGROK_DOMAIN} n8n:5678"
+    depends_on:
+      - n8n
+    networks:
+      - default
+
+  news-scraper:
+    build: ../news-scraper
+    container_name: news-scraper
+    restart: always
+    ports:
+      - "8000:8000"
+    networks:
+      - default
+    volumes:
+      - ../news-scraper/main.py:/app/main.py
+
 networks:
   # create a network between sandbox, api and ssrf_proxy, and can not access outside.
   ssrf_proxy_network:
@@ -1199,3 +1246,5 @@ networks:
 volumes:
   oradata:
   dify_es01_data:
+  n8n_data:
+    external: true
